@@ -1,74 +1,85 @@
 # ✈️ Aeroflow — Flight Management API
 
-API REST para gerenciamento de operações aeroportuárias, construída com Java 17 e Spring Boot 4. Controla voos, portões e operações de solo com uma máquina de estados que impede transições inválidas.
+<p align="left">
+  <img src="https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Spring_Boot-4.0.5-6DB33F?style=for-the-badge&logo=spring&logoColor=white"/>
+  <img src="https://img.shields.io/badge/H2-Database-blue?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Maven-Build-C71A36?style=for-the-badge&logo=apache-maven&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Status-Concluído-brightgreen?style=for-the-badge"/>
+</p>
+
+API REST para gerenciamento de operações aeroportuárias. Controla o ciclo de vida completo de um voo — do cadastro até a decolagem — com uma **máquina de estados** que valida e impede transições inválidas, gerenciamento de portões com controle de disponibilidade e operações de solo com liberação automática de gate.
+
+---
 
 ## Stack e o porquê
 
-- **Java 17 + Spring Boot 4** — LTS com suporte nativo a records, pattern matching e maturidade para produção
-- **Spring Data JPA + H2** — persistência com zero configuração; banco em memória facilita rodar sem dependências externas
-- **Lombok** — elimina boilerplate (getters, setters, builders, construtores) sem perder legibilidade
-- **Bean Validation (Jakarta)** — validação declarativa via anotações, erros padronizados antes de chegar na service layer
-- **GlobalExceptionHandler** — centraliza tratamento de erros com responses consistentes em JSON
+| Tecnologia | Motivo |
+|---|---|
+| **Java 17** | LTS com records, pattern matching e performance melhorada — padrão de mercado para projetos novos |
+| **Spring Boot 4** | Autoconfiguration, injeção de dependência e ecossistema robusto — sem overhead de configuração manual |
+| **Spring Data JPA** | Repositórios com zero boilerplate — queries automáticas por convenção de nome |
+| **H2 (in-memory)** | Banco embutido — roda sem instalar nada externamente, ideal para dev e testes |
+| **Lombok** | Elimina getters, setters, builders e construtores repetitivos mantendo código limpo |
+| **Bean Validation** | Validação declarativa via anotações — erros capturados antes de chegar na service layer |
 
-## O que foi construído
+---
 
-- **CRUD de Voos** — cadastro com número, companhia, origem, destino e horário previsto
-- **Gestão de Portões** — status LIVRE / OCUPADO / EM_MANUTENCAO com controle automático de disponibilidade
-- **Operações de Solo** — vincula voo a portão e gerencia o ciclo de vida completo com máquina de estados
-- **Máquina de estados com validação de transições** — impede pular etapas do fluxo operacional
-- **Liberação automática de portão** — ao atingir `PRONTO_PARA_DECOLAGEM`, o portão é liberado automaticamente
+## Funcionalidades
 
-## Fluxo de Status do Voo
+- **Gestão de Voos** — cadastro com número, companhia aérea, origem, destino e horário previsto
+- **Gestão de Portões** — status `LIVRE` / `OCUPADO` / `EM_MANUTENCAO` com controle de disponibilidade
+- **Operações de Solo** — vincula voo a portão e gerencia o ciclo de vida completo
+- **Máquina de estados** — transições de status validadas, erros descritivos para transições inválidas
+- **Liberação automática de portão** — ao atingir `PRONTO_PARA_DECOLAGEM`, o gate é liberado automaticamente
+- **Tratamento centralizado de erros** — `GlobalExceptionHandler` com responses padronizadas em JSON
+
+---
+
+## Máquina de Estados
+
+O coração do projeto. Cada voo passa por 5 etapas obrigatórias e em ordem. Nenhuma etapa pode ser pulada.
 
 ```
-CHECK_IN_ABERTO
-      ↓
-EMBARQUE_FINALIZADO
-      ↓
-PISTA_EM_ATENDIMENTO
-      ↓
-LIBERADO_COI
-      ↓
-PRONTO_PARA_DECOLAGEM  →  portão liberado automaticamente
+  [CHECK_IN_ABERTO]
+         │
+         ▼
+  [EMBARQUE_FINALIZADO]
+         │
+         ▼
+  [PISTA_EM_ATENDIMENTO]
+         │
+         ▼
+  [LIBERADO_COI]
+         │
+         ▼
+  [PRONTO_PARA_DECOLAGEM] ──► portão liberado automaticamente
 ```
 
-Qualquer tentativa de pular etapas retorna erro 400 com mensagem descritiva. Exemplo:
+Tentativa de pular etapas retorna `400 Bad Request` com mensagem clara:
+
 ```json
 {
   "status": 400,
   "message": "Operação negada: O voo precisa passar por PISTA_EM_ATENDIMENTO antes da liberação do COI.",
-  "timestamp": "2026-05-25T10:00:00"
+  "timestamp": "2026-05-25T14:00:00"
 }
 ```
 
+---
+
 ## Endpoints
 
-### Voos — `/api/voos`
+### ✈️ Voos — `/api/voos`
+
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/api/voos` | Cadastrar voo |
-| GET | `/api/voos` | Listar todos os voos |
-| GET | `/api/voos/{id}` | Buscar voo por ID |
-| DELETE | `/api/voos/{id}` | Deletar voo |
+| `POST` | `/api/voos` | Cadastrar voo |
+| `GET` | `/api/voos` | Listar todos os voos |
+| `GET` | `/api/voos/{id}` | Buscar voo por ID |
+| `DELETE` | `/api/voos/{id}` | Deletar voo |
 
-### Portões — `/api/portoes`
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| POST | `/api/portoes?gateNumber=A1` | Cadastrar portão |
-| GET | `/api/portoes` | Listar todos os portões |
-| GET | `/api/portoes/livres` | Listar portões disponíveis |
-| GET | `/api/portoes/{id}` | Buscar portão por ID |
-| PUT | `/api/portoes/{id}/status?novoStatus=EM_MANUTENCAO` | Atualizar status do portão |
-
-### Operações de Solo — `/api/operacoes`
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| POST | `/api/operacoes/iniciar?flightId=1&gateId=2` | Iniciar operação (aloca voo ao portão) |
-| GET | `/api/operacoes` | Listar todas as operações |
-| GET | `/api/operacoes/{id}` | Buscar operação por ID |
-| PUT | `/api/operacoes/{id}/status` | Avançar status (máquina de estados) |
-
-### Exemplo de request — Criar Voo
+**Exemplo — Criar voo:**
 ```json
 POST /api/voos
 {
@@ -80,7 +91,30 @@ POST /api/voos
 }
 ```
 
-### Exemplo de request — Avançar Status
+---
+
+### 🚪 Portões — `/api/portoes`
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| `POST` | `/api/portoes?gateNumber=A1` | Cadastrar portão |
+| `GET` | `/api/portoes` | Listar todos os portões |
+| `GET` | `/api/portoes/livres` | Listar portões disponíveis |
+| `GET` | `/api/portoes/{id}` | Buscar portão por ID |
+| `PUT` | `/api/portoes/{id}/status?novoStatus=EM_MANUTENCAO` | Atualizar status |
+
+---
+
+### 🛠️ Operações de Solo — `/api/operacoes`
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| `POST` | `/api/operacoes/iniciar?flightId=1&gateId=2` | Iniciar operação (aloca voo ao portão) |
+| `GET` | `/api/operacoes` | Listar todas as operações |
+| `GET` | `/api/operacoes/{id}` | Buscar operação por ID |
+| `PUT` | `/api/operacoes/{id}/status` | Avançar status (máquina de estados) |
+
+**Exemplo — Avançar status:**
 ```json
 PUT /api/operacoes/1/status
 {
@@ -89,9 +123,11 @@ PUT /api/operacoes/1/status
 }
 ```
 
+---
+
 ## Como rodar
 
-**Pré-requisitos:** Java 17+, Maven (ou usar o wrapper incluso)
+**Pré-requisitos:** Java 17+
 
 ```bash
 # Clonar o repositório
@@ -102,26 +138,24 @@ cd aeroflow
 ./mvnw spring-boot:run
 ```
 
-API disponível em `http://localhost:8080`
+- API: `http://localhost:8080`
+- Console H2 (banco em memória): `http://localhost:8080/h2-console`
+  - JDBC URL: `jdbc:h2:mem:testdb`
+  - User: `sa` | Password: *(em branco)*
 
-Console H2 (banco em memória): `http://localhost:8080/h2-console`
+---
 
-## Estrutura do projeto
+## Arquitetura
 
 ```
 src/main/java/com/rafaelseco/aeroflow/
-├── controller/       # Camada HTTP — recebe requests, retorna responses
-├── service/          # Regras de negócio e máquina de estados
-├── repository/       # Acesso ao banco via Spring Data JPA
-├── model/            # Entidades JPA (Flight, Gate, GroundOperation)
-│   └── enums/        # FlightStatus (com lógica de transição), GateStatus
-├── dto/              # Request e Response DTOs
-└── exception/        # BusinessException + GlobalExceptionHandler
+├── controller/         # Camada HTTP — recebe requests e retorna responses
+├── service/            # Regras de negócio e máquina de estados
+├── repository/         # Acesso ao banco via Spring Data JPA
+├── model/              # Entidades JPA
+│   └── enums/          # FlightStatus (com lógica de transição), GateStatus
+├── dto/                # Request e Response DTOs — desacopla entidades da API
+└── exception/          # BusinessException + GlobalExceptionHandler
 ```
 
-## Tecnologias
-
-![Java](https://img.shields.io/badge/Java-17-ED8B00?style=flat&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.0.5-6DB33F?style=flat&logo=spring&logoColor=white)
-![H2](https://img.shields.io/badge/H2-Database-blue?style=flat)
-![Maven](https://img.shields.io/badge/Maven-Build-C71A36?style=flat&logo=apache-maven&logoColor=white)
+A separação em camadas garante que regras de negócio ficam na `service`, a `controller` apenas delega, e erros são tratados de forma centralizada sem `try/catch` espalhados pelo código.
